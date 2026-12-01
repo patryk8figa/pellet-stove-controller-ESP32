@@ -21,9 +21,12 @@ private:
 
     kty81_config_t config_;
     kty81_t dev_;
+    uint32_t r_ref_ohm_;
+    kty81_measure_mode_t mode_;
 public:
-    
-    void init();
-    bool read_boiler_mv(void  *ctx, uint32_t *out_mV);
+    KtyEspWrapper(uint8_t adcUnit, uint8_t adcChanel, uint32_t r_ref_ohm, kty81_measure_mode_t mode);
+    ~KtyEspWrapper();
+    bool init();
+    static bool read_boiler_mv(void  *ctx, uint32_t *out_mV);
 
 };

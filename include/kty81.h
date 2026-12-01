@@ -41,9 +41,9 @@ typedef struct {
 typedef struct {
     kty81_config_t  cfg;
     kty81_read_fn_t read_fn;
-    void           *hw_ctx;
-    int32_t         filtered_temp_x10;
-    bool            filter_initialized;
+    void *hw_ctx;
+    int32_t filtered_temp_x10;
+    bool filter_initialized;
 } kty81_t;
 
 /**
