@@ -3,9 +3,11 @@
 
 KtyEspWrapper::KtyEspWrapper(uint8_t adcUnit, uint8_t adcChanel, uint32_t r_ref_ohm, kty81_measure_mode_t mode) : adcUnit_(adcUnit), adcChannel_(adcChanel), rawValue_(0), adcHandle_(nullptr), adcCaliHandle_(nullptr), r_ref_ohm_(r_ref_ohm), mode_(mode)
 {
-  
 }
-    
+
+KtyEspWrapper::~KtyEspWrapper()
+{
+}
 
 bool KtyEspWrapper::init()
 {
@@ -29,7 +31,6 @@ bool KtyEspWrapper::init()
     if(ESP_OK != adc_oneshot_config_channel(adcHandle_, static_cast<adc_channel_t>(adcChannel_), &channelConfig)){return false;}
 
 
-    /* KLUCZOWA LINIJKA: przekazujemy 'this' jako ctx! */
     if(kty81_init(&dev_, &config_, &KtyEspWrapper::read_boiler_mv, this) != KTY81_OK) 
     {
         return false;
@@ -102,3 +103,25 @@ bool KtyEspWrapper::read_boiler_mv(void  *ctx, uint32_t *out_mV)
     *out_mV = sum_mV;
     return true;
 }
+
+
+bool KtyEspWrapper::measure_temp(int16_t *temp)
+{
+    if(0 == kty81_measure_temp_x10(&dev_, temp))
+    {
+        return true;
+    }
+    return false;
+
+}
+
+bool KtyEspWrapper::measure_temp_deg(int16_t *temp_dg)
+{
+    if(0 == kty81_measure_temp_x10(&dev_, temp_dg))
+    {
+        return true;
+    }
+    return false;
+
+}
+

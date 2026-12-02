@@ -2,7 +2,7 @@
 moze to zrobic jako task i odczytywac temp odrazu???
 
 */
-
+#pragma once
 
 
 
@@ -29,4 +29,6 @@ public:
     bool init();
     static bool read_boiler_mv(void  *ctx, uint32_t *out_mV);
 
+    bool measure_temp(int16_t *temp);
+    bool measure_temp_deg(int16_t *temp_deg);
 };
