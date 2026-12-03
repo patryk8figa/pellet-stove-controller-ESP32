@@ -3,9 +3,17 @@
 
 #include <stdint.h>
 
+
+
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+typedef enum{
+    SENSOR_ERROR = 0,
+    SENSOR_OK    = 1
+
+}ds18b20_state_t;
 
 //HAL_StatusTypeDef ds18b20_init();
 uint8_t ds18b20_read_addr(uint8_t* rom_buffor);

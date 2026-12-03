@@ -61,7 +61,7 @@ bool KtyEspWrapper::init()
         }
     #endif
 
-    /* KLUCZOWA LINIJKA: przekazujemy 'this' jako ctx! */
+
     if (kty81_init(&dev_, &config_, &KtyEspWrapper::read_boiler_mv, this) != KTY81_OK)
     {
         return false;

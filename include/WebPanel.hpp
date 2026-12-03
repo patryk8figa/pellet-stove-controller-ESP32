@@ -1,4 +1,5 @@
-#pragma once
+#ifndef WEBPANEL_HPP
+#define WEBPANEL_HPP
 
 #include "esp_log.h"
 #include "esp_netif.h"
@@ -70,3 +71,5 @@ public:
     SystemSettings getSettings();
     void setSettings(const SystemSettings& newSettings);
 };
+
+#endif

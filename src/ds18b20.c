@@ -1,6 +1,7 @@
 
 
 #include "oneWire.h"
+#include "ds18b20.h"
 #include <stdint.h>
 #include <string.h>
 
