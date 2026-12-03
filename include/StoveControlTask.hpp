@@ -24,8 +24,7 @@ protected:
 public:
     void gpio_relay_init();
     void boiler_pump();
-    StoveControlTask(SysState *SysState, gpio_num_t pin, uint8_t ktyAdcChannel); //piny sysstate piny 
-    //using RomAddress = std::array<uint8_t,8>;
+    StoveControlTask(SysState *SysState, gpio_num_t pin, uint8_t ktyAdcChannel); 
 
     
 };
