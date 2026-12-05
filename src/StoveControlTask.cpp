@@ -92,13 +92,14 @@ void StoveControlTask::run()
                 state_->stoveTemp = ds18b20_get_temp(ds18b20addr_.data());
                 KtySensor_.measure_temp_deg((int16_t*)(&(state_->boilerTemp))); //poprawic i lepiej zrobic zmienne lokalne dla tych danych z mutex
                 ds18b20Flag_ = REQUEST;
+                ESP_LOGI(TAG, "Temperatura wynosi: %.2f C", state_->stoveTemp);
             }
 
             boiler_pump();
 
             xSemaphoreGive(state_->SysStateMutex);
         }
+        vTaskDelay(pdMS_TO_TICKS(2000));
     }
-    vTaskDelay(pdMS_TO_TICKS(1000));
 }
 
