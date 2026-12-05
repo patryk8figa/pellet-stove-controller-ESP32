@@ -3,6 +3,8 @@
 #include "StoveControlTask.hpp"
 #include "hal/adc_types.h"
 
+#include "esp_log.h" //do wywalenia
+
 StoveControlTask::StoveControlTask(SysState *SysState, gpio_num_t pin, uint8_t ktyAdcChannel) 
 : state_(SysState), pin_(pin), KtySensor_(ADC_UNIT_1, ktyAdcChannel, 2200, KTY81_MODE_VOLTAGE_MV)
 {
@@ -72,6 +74,8 @@ void StoveControlTask::run()
     
     ds18b20_read_addr(ds18b20addr_.data());
     KtySensor_.init();
+
+    static const char *TAG = "MAIN"; //do wywalenia
     
     for(;;)
     {
@@ -81,6 +85,7 @@ void StoveControlTask::run()
             {
                 ds18b20_start_measurement(ds18b20addr_.data());
                 ds18b20Flag_ = READ_TEMP;
+                //ESP_LOGI(TAG,"pomiar ds18b20");
             }
             else if(READ_TEMP == ds18b20Flag_)
             {
@@ -94,5 +99,6 @@ void StoveControlTask::run()
             xSemaphoreGive(state_->SysStateMutex);
         }
     }
+    vTaskDelay(pdMS_TO_TICKS(1000));
 }
 
