@@ -4,7 +4,7 @@
 #include "hal/adc_types.h"
 
 StoveControlTask::StoveControlTask(SysState *SysState, gpio_num_t pin, uint8_t ktyAdcChannel) 
-: state_(SysState) ,pin_(pin), KtySensor_(0x00, ADC_UNIT_1, 2200, KTY81_MODE_VOLTAGE_MV)
+: state_(SysState), pin_(pin), KtySensor_(ADC_UNIT_1, ktyAdcChannel, 2200, KTY81_MODE_VOLTAGE_MV)
 {
     
 }
@@ -69,6 +69,7 @@ void StoveControlTask::run()
     float stoveTemp = 0.0f;
     bool readOK = 0;
     gpio_relay_init();
+    
     ds18b20_read_addr(ds18b20addr_.data());
     KtySensor_.init();
     

@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>KociołOS — Sterownik CO / CWU</title>
+    <style>
+        :root {
+            --bg-wallpaper: linear-gradient(135deg, #dce4f0 0%, #e9edf5 50%, #d5dfec 100%);
+            --window-bg: rgba(246, 246, 248, 0.86);
+            --titlebar-bg: rgba(255, 255, 255, 0.72);
+            --group-bg: #ffffff;
+            --text-primary: #1d1d1f;
+            --text-secondary: #6e6e73;
+            --text-tertiary: #98989d;
+            --border-hairline: rgba(0, 0, 0, 0.08);
+            --accent-blue: #007aff;
+            --accent-orange: #ff9500;
+            --accent-red: #ff3b30;
+            --accent-green: #34c759;
+            --seg-bg: rgba(118, 118, 128, 0.12);
+            --shadow-window: 0 24px 60px rgba(0, 0, 0, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.08);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            min-height: 100vh;
+            background: var(--bg-wallpaper);
+            color: var(--text-primary);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 24px 14px 40px;
+        }
+
+        /* Główne okno macOS */
+        .mac-window {
+            width: 100%;
+            max-width: 720px;
+            background: var(--window-bg);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border-radius: 16px;
+            box-shadow: var(--shadow-window);
+            overflow: hidden;
+        }
+
+        /* Pasek tytułowy */
+        .titlebar {
+            background: var(--titlebar-bg);
+            border-bottom: 1px solid var(--border-hairline);
+            padding: 13px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .traffic-lights {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            border: 0.5px solid rgba(0, 0, 0, 0.15);
+        }
+        .dot.red { background: #ff5f57; }
+        .dot.yellow { background: #febc2e; }
+        .dot.green { background: #28c840; }
+
+        .window-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-primary);
+            letter-spacing: -0.01em;
+        }
+
+        .conn-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(142, 142, 147, 0.14);
+            color: var(--text-secondary);
+        }
+
+        .conn-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #8e8e93;
+        }
+
+        .conn-pill.online { background: rgba(52, 199, 89, 0.15); color: #1f8b3d; }
+        .conn-pill.online .conn-dot { background: var(--accent-green); }
+        .conn-pill.offline { background: rgba(255, 59, 48, 0.14); color: #c92a21; }
+        .conn-pill.offline .conn-dot { background: var(--accent-red); }
+
+        /* Segmented Control (nawigacja macOS) */
+        .toolbar {
+            padding: 12px 18px 0;
+            display: flex;
+            justify-content: center;
+        }
+
+        .segmented-control {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            background: var(--seg-bg);
+            padding: 3px;
+            border-radius: 9px;
+            width: 100%;
+            max-width: 480px;
+        }
+
+        .seg-btn {
+            border: none;
+            background: transparent;
+            padding: 6px 10px;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--text-primary);
+            border-radius: 7px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .seg-btn.active {
+            background: #ffffff;
+            font-weight: 600;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+        }
+
+        /* Zawartość zakładek */
+        .content {
+            padding: 18px;
+        }
+
+        .tab-pane {
+            display: none;
+            animation: fadeIn 0.2s ease;
+        }
+        .tab-pane.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .section-header {
+            font-size: 11.5px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-secondary);
+            margin: 16px 0 7px 6px;
+        }
+        .section-header:first-child {
+            margin-top: 2px;
+        }
+
+        /* Główne widgety temperatur */
+        .hero-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .metric-card {
+            background: var(--group-bg);
+            border-radius: 12px;
+            padding: 16px;
+            border: 1px solid var(--border-hairline);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+        }
+
+        .metric-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .metric-name {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .metric-badge {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+        .badge-fire { background: rgba(255, 149, 0, 0.14); color: #c96a00; }
+        .badge-water { background: rgba(0, 122, 255, 0.12); color: #005ecb; }
+
+        .metric-value {
+            font-size: 34px;
+            font-weight: 700;
+            letter-spacing: -0.03em;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.1;
+        }
+
+        .metric-sub {
+            margin-top: 6px;
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        /* Siatka 3 kafelków klimatycznych (przygotowane pod rozbudowę) */
+        .climate-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .mini-card {
+            background: var(--group-bg);
+            border-radius: 12px;
+            padding: 13px 14px;
+            border: 1px solid var(--border-hairline);
+        }
+
+        .mini-label {
+            font-size: 11.5px;
+            color: var(--text-secondary);
+            font-weight: 500;
+            margin-bottom: 5px;
+        }
+
+        .mini-val {
+            font-size: 20px;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums;
+            color: var(--text-primary);
+        }
+
+        .mini-val.unconnected {
+            color: var(--text-tertiary);
+            font-weight: 500;
+        }
+
+        /* Grupowane listy w stylu Ustawień systemowych macOS */
+        .settings-group {
+            background: var(--group-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-hairline);
+            overflow: hidden;
+        }
+
+        .setting-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 15px;
+            border-bottom: 1px solid var(--border-hairline);
+            gap: 12px;
+        }
+        .setting-row:last-child {
+            border-bottom: none;
+        }
+
+        .setting-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .setting-title {
+            font-size: 13.5px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .setting-desc {
+            font-size: 11.5px;
+            color: var(--text-secondary);
+        }
+
+        .state-pill {
+            font-size: 11.5px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 7px;
+            letter-spacing: 0.02em;
+        }
+        .state-on { background: rgba(52, 199, 89, 0.16); color: #1b8736; }
+        .state-off { background: rgba(142, 142, 147, 0.14); color: var(--text-secondary); }
+        .state-future { background: rgba(142, 142, 147, 0.1); color: var(--text-tertiary); font-weight: 600; }
+
+        /* Suwaki macOS */
+        .slider-box {
+            padding: 12px 15px;
+            border-bottom: 1px solid var(--border-hairline);
+        }
+        .slider-box:last-child { border-bottom: none; }
+
+        .slider-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .val-chip {
+            font-size: 13px;
+            font-weight: 600;
+            font-variant-numeric: tabular-nums;
+            color: var(--accent-blue);
+            background: rgba(0, 122, 255, 0.1);
+            padding: 2px 8px;
+            border-radius: 6px;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            background: #d1d1d6;
+            border-radius: 2px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #ffffff;
+            border: 0.5px solid rgba(0, 0, 0, 0.18);
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+            cursor: pointer;
+        }
+
+        /* Przełącznik macOS Switch */
+        .mac-switch {
+            position: relative;
+            display: inline-block;
+            width: 40px;
+            height: 24px;
+            flex-shrink: 0;
+        }
+        .mac-switch input { opacity: 0; width: 0; height: 0; }
+        .mac-slider {
+            position: absolute;
+            inset: 0;
+            background: #d1d1d6;
+            border-radius: 24px;
+            transition: 0.22s;
+            cursor: pointer;
+        }
+        .mac-slider::before {
+            content: "";
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            left: 2px;
+            top: 2px;
+            background: #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+            transition: 0.22s;
+        }
+        .mac-switch input:checked + .mac-slider { background: var(--accent-green); }
+        .mac-switch input:checked + .mac-slider::before { transform: translateX(16px); }
+
+        /* Pola formularza macOS */
+        input[type="time"], input[type="text"], input[type="password"], select {
+            font-size: 13px;
+            padding: 6px 10px;
+            border-radius: 7px;
+            border: 1px solid rgba(0, 0, 0, 0.16);
+            background: #ffffff;
+            color: var(--text-primary);
+            outline: none;
+        }
+        input[type="time"]:focus, input[type="text"]:focus, input[type="password"]:focus, select:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 0 3px rgba(0, 122, 255, 0.18);
+        }
+
+        .preset-row {
+            display: flex;
+            gap: 8px;
+            padding: 10px 15px;
+            flex-wrap: wrap;
+        }
+
+        .btn-secondary {
+            background: rgba(0, 0, 0, 0.05);
+            border: 1px solid var(--border-hairline);
+            color: var(--text-primary);
+            font-size: 12px;
+            font-weight: 500;
+            padding: 5px 10px;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+        .btn-secondary:hover { background: rgba(0, 0, 0, 0.09); }
+
+        .btn-primary {
+            width: 100%;
+            margin-top: 14px;
+            padding: 10px 16px;
+            background: var(--accent-blue);
+            color: #ffffff;
+            border: none;
+            border-radius: 9px;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+            transition: opacity 0.15s;
+        }
+        .btn-primary:active { opacity: 0.85; }
+
+        /* Powiadomienie Toast w stylu macOS */
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(30, 30, 32, 0.92);
+            backdrop-filter: blur(12px);
+            color: #ffffff;
+            padding: 10px 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 500;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+            opacity: 0;
+            transform: translateY(10px);
+            pointer-events: none;
+            transition: all 0.25s ease;
+        }
+        .toast.show { opacity: 1; transform: translateY(0); }
+
+        @media (max-width: 540px) {
+            .hero-grid { grid-template-columns: 1fr; }
+            .climate-grid { grid-template-columns: 1fr; }
+            .window-title { font-size: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="mac-window">
+    <div class="titlebar">
+        <div class="traffic-lights">
+            <span class="dot red"></span>
+            <span class="dot yellow"></span>
+            <span class="dot green"></span>
+        </div>
+        <div class="window-title">KociołOS • Sterownik CO / CWU</div>
+        <div class="conn-pill" id="conn-pill">
+            <span class="conn-dot"></span>
+            <span id="conn-text">Łączenie…</span>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <div class="segmented-control">
+            <button class="seg-btn active" onclick="openTab('tab-dash', this)">Pulpit</button>
+            <button class="seg-btn" onclick="openTab('tab-sched', this)">Harmonogram</button>
+            <button class="seg-btn" onclick="openTab('tab-params', this)">Parametry</button>
+            <button class="seg-btn" onclick="openTab('tab-net', this)">Sieć</button>
+        </div>
+    </div>
+
+    <div class="content">
+        <!-- ZAKŁADKA 1: PULPIT -->
+        <div id="tab-dash" class="tab-pane active">
+            <div class="section-header">Obieg Kocioł – Bojler (CWU)</div>
+            <div class="hero-grid">
+                <div class="metric-card">
+                    <div class="metric-top">
+                        <span class="metric-name">Temperatura Pieca</span>
+                        <span class="metric-badge badge-fire">KOCIOŁ</span>
+                    </div>
+                    <div class="metric-value"><span id="val-furnace">--.-</span> °C</div>
+                    <div class="metric-sub" id="sub-furnace">Próg załączenia pompy: 65 °C</div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-top">
+                        <span class="metric-name">Temperatura Bojlera</span>
+                        <span class="metric-badge badge-water">CWU</span>
+                    </div>
+                    <div class="metric-value"><span id="val-boiler">--.-</span> °C</div>
+                    <div class="metric-sub" id="sub-boiler">Temperatura zadana: 60 °C</div>
+                </div>
+            </div>
+
+            <div class="section-header">Urządzenia Wykonawcze</div>
+            <div class="settings-group">
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <span class="setting-title">Pompa Bojlera (CWU)</span>
+                        <span class="setting-desc" id="desc-pump-mode">Tryb: Automatyczny</span>
+                    </div>
+                    <span class="state-pill state-off" id="badge-pump-boiler">POSTÓJ</span>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <span class="setting-title">Harmonogram pracy pieca</span>
+                        <span class="setting-desc" id="desc-sched-summary">Wyłączony (praca ciągła)</span>
+                    </div>
+                    <span class="state-pill state-off" id="badge-sched">OFF</span>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <span class="setting-title">Pompa Centralnego Ogrzewania (CO)</span>
+                        <span class="setting-desc">Moduł rozszerzeń (STM32)</span>
+                    </div>
+                    <span class="state-pill state-future" id="badge-pump-co">PRZYGOTOWANE</span>
+                </div>
+            </div>
+
+            <div class="section-header">Strefa Klimatu (Czujniki dodatkowe)</div>
+            <div class="climate-grid">
+                <div class="mini-card">
+                    <div class="mini-label">Temperatura w domu</div>
+                    <div class="mini-val unconnected" id="val-indoor">--.- °C</div>
+                </div>
+                <div class="mini-card">
+                    <div class="mini-label">Wilgotność w domu</div>
+                    <div class="mini-val unconnected" id="val-humidity">-- %</div>
+                </div>
+                <div class="mini-card">
+                    <div class="mini-label">Temp. zewnętrzna</div>
+                    <div class="mini-val unconnected" id="val-outdoor">--.- °C</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ZAKŁADKA 2: HARMONOGRAM -->
+        <div id="tab-sched" class="tab-pane">
+            <div class="section-header">Harmonogram Pracy Pieca</div>
+            <div class="settings-group">
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <span class="setting-title">Aktywuj harmonogram godzinowy</span>
+                        <span class="setting-desc">Ogranicza pracę kotła do wybranego przedziału dnia</span>
+                    </div>
+                    <label class="mac-switch">
+                        <input type="checkbox" id="in-sched-enabled">
+                        <span class="mac-slider"></span>
+                    </label>
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <span class="setting-title">Godzina uruchomienia</span>
+                        <span class="setting-desc">Start grzania i zezwolenia na pracę</span>
+                    </div>
+                    <input type="time" id="in-sched-start" value="06:00">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <span class="setting-title">Godzina wyłączenia</span>
+                        <span class="setting-desc">Przejście w tryb nocny / wygaszenie</span>
+                    </div>
+                    <input type="time" id="in-sched-end" value="22:00">
+                </div>
+                <div class="preset-row">
+                    <button type="button" class="btn-secondary" onclick="applyPreset('06:00','22:00')">Dzień (06:00–22:00)</button>
+                    <button type="button" class="btn-secondary" onclick="applyPreset('05:30','23:00')">Wydłużony (05:30–23:00)</button>
+                    <button type="button" class="btn-secondary" onclick="applyPreset('00:00','23:59')">Cała doba</button>
+                </div>
+            </div>
+            <button class="btn-primary" onclick="saveSettings()">Zapisz harmonogram</button>
+        </div>
+
+        <!-- ZAKŁADKA 3: PARAMETRY -->
+        <div id="tab-params" class="tab-pane">
+            <div class="section-header">Algorytm Pompy Bojlera (CWU)</div>
+            <div class="settings-group">
+                <div class="slider-box">
+                    <div class="slider-head">
+                        <div class="setting-info">
+                            <span class="setting-title">Zadana temperatura bojlera</span>
+                            <span class="setting-desc">Pompa wyłączy się po osiągnięciu tej temperatury</span>
+                        </div>
+                        <span class="val-chip"><span id="lbl-boiler-target">60</span> °C</span>
+                    </div>
+                    <input type="range" id="in-boiler-target" min="35" max="75" value="60"
+                           oninput="document.getElementById('lbl-boiler-target').innerText = this.value">
+                </div>
+
+                <div class="slider-box">
+                    <div class="slider-head">
+                        <div class="setting-info">
+                            <span class="setting-title">Minimalna temperatura kotła</span>
+                            <span class="setting-desc">Pompa ruszy dopiero, gdy woda w piecu przekroczy ten próg</span>
+                        </div>
+                        <span class="val-chip"><span id="lbl-furnace-min">65</span> °C</span>
+                    </div>
+                    <input type="range" id="in-furnace-min" min="40" max="85" value="65"
+                           oninput="document.getElementById('lbl-furnace-min').innerText = this.value">
+                </div>
+
+                <div class="slider-box">
+                    <div class="slider-head">
+                        <div class="setting-info">
+                            <span class="setting-title">Histereza załączania</span>
+                            <span class="setting-desc">Zapobiega częstemu włączaniu/wyłączaniu przekaźnika</span>
+                        </div>
+                        <span class="val-chip"><span id="lbl-hysteresis">2</span> °C</span>
+                    </div>
+                    <input type="range" id="in-hysteresis" min="1" max="10" value="2"
+                           oninput="document.getElementById('lbl-hysteresis').innerText = this.value">
+                </div>
+
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <span class="setting-title">Tryb pracy pompy CWU</span>
+                        <span class="setting-desc">Automatyczny lub ręczne wymuszenie do testów</span>
+                    </div>
+                    <select id="in-pump-mode">
+                        <option value="0">Automatyczny</option>
+                        <option value="1">Ręczny ON</option>
+                        <option value="2">Wyłączona</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="section-header">Zabezpieczenia</div>
+            <div class="settings-group">
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <span class="setting-title">Ochrona przed przegrzaniem kotła</span>
+                        <span class="setting-desc">Awaryjnie uruchamia pompę bojlera powyżej 85 °C</span>
+                    </div>
+                    <label class="mac-switch">
+                        <input type="checkbox" id="in-overheat-protect" checked>
+                        <span class="mac-slider"></span>
+                    </label>
+                </div>
+            </div>
+
+            <button class="btn-primary" onclick="saveSettings()">Zapisz parametry</button>
+        </div>
+
+        <!-- ZAKŁADKA 4: SIEĆ -->
+        <div id="tab-net" class="tab-pane">
+            <div class="section-header">Konfiguracja Wi-Fi (ESP32)</div>
+            <div class="settings-group">
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <span class="setting-title">Adres IP (puste = DHCP)</span>
+                        <span class="setting-desc">Statyczny adres w sieci lokalnej</span>
+                    </div>
+                    <input type="text" id="net-ip" placeholder="192.168.1.50">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <span class="setting-title">Nazwa sieci (SSID)</span>
+                        <span class="setting-desc">Domowy router Wi-Fi</span>
+                    </div>
+                    <input type="text" id="net-ssid" placeholder="SSID">
+                </div>
+                <div class="setting-row">
+                    <div class="setting-info">
+                        <span class="setting-title">Hasło Wi-Fi</span>
+                        <span class="setting-desc">WPA2 / WPA3</span>
+                    </div>
+                    <input type="password" id="net-pass" placeholder="••••••••">
+                </div>
+            </div>
+            <button class="btn-primary" onclick="saveNetwork()">Zapisz ustawienia sieci</button>
+        </div>
+    </div>
+</div>
+
+<div class="toast" id="toast">Zapisano</div>
+
+<script>
+    let initialSettingsLoaded = false;
+
+    function openTab(tabId, btn) {
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        btn.classList.add('active');
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.innerText = msg;
+        t.classList.add('show');
+        setTimeout(() => t.classList.remove('show'), 2600);
+    }
+
+    function applyPreset(start, end) {
+        document.getElementById('in-sched-enabled').checked = true;
+        document.getElementById('in-sched-start').value = start;
+        document.getElementById('in-sched-end').value = end;
+    }
+
+    function updateClimateField(elId, value, unit) {
+        const el = document.getElementById(elId);
+        if (value !== null && value !== undefined) {
+            el.innerText = value.toFixed(1) + ' ' + unit;
+            el.classList.remove('unconnected');
+        } else {
+            el.innerText = (unit === '%' ? '-- ' : '--.- ') + unit;
+            el.classList.add('unconnected');
+        }
+    }
+
+    async function fetchStatus() {
+        const pill = document.getElementById('conn-pill');
+        const connText = document.getElementById('conn-text');
+
+        try {
+            const res = await fetch('/api/status');
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+
+            // Temperatury główne
+            document.getElementById('val-furnace').innerText =
+                (data.temp_furnace !== null) ? data.temp_furnace.toFixed(1) : '--.-';
+            document.getElementById('val-boiler').innerText =
+                (data.temp_boiler !== null) ? data.temp_boiler.toFixed(1) : '--.-';
+
+            // Czujniki przygotowane pod rozbudowę
+            updateClimateField('val-indoor', data.temp_indoor, '°C');
+            updateClimateField('val-humidity', data.humidity_indoor, '%');
+            updateClimateField('val-outdoor', data.temp_outdoor, '°C');
+
+            // Status pompy bojlera
+            const pumpBadge = document.getElementById('badge-pump-boiler');
+            if (data.pump_boiler_on) {
+                pumpBadge.innerText = 'PRACUJE';
+                pumpBadge.className = 'state-pill state-on';
+            } else {
+                pumpBadge.innerText = 'POSTÓJ';
+                pumpBadge.className = 'state-pill state-off';
+            }
+
+            if (data.settings) {
+                const s = data.settings;
+                document.getElementById('sub-furnace').innerText = `Próg załączenia pompy: ${s.furnace_min} °C`;
+                document.getElementById('sub-boiler').innerText = `Temperatura zadana: ${s.boiler_target} °C`;
+
+                const modes = ['Automatyczny', 'Ręczny ON', 'Wyłączona'];
+                document.getElementById('desc-pump-mode').innerText = `Tryb: ${modes[s.pump_mode] || 'Automatyczny'}`;
+
+                const schedBadge = document.getElementById('badge-sched');
+                if (s.sched_enabled) {
+                    schedBadge.innerText = `${s.sched_start}–${s.sched_end}`;
+                    schedBadge.className = 'state-pill state-on';
+                    document.getElementById('desc-sched-summary').innerText = 'Aktywne okno pracy kotła';
+                } else {
+                    schedBadge.innerText = 'OFF';
+                    schedBadge.className = 'state-pill state-off';
+                    document.getElementById('desc-sched-summary').innerText = 'Wyłączony (brak ograniczeń czasowych)';
+                }
+
+                // Jednorazowa synchronizacja formularzy po otwarciu strony
+                if (!initialSettingsLoaded) {
+                    document.getElementById('in-boiler-target').value = s.boiler_target;
+                    document.getElementById('lbl-boiler-target').innerText = s.boiler_target;
+                    document.getElementById('in-furnace-min').value = s.furnace_min;
+                    document.getElementById('lbl-furnace-min').innerText = s.furnace_min;
+                    document.getElementById('in-hysteresis').value = s.hysteresis;
+                    document.getElementById('lbl-hysteresis').innerText = s.hysteresis;
+                    document.getElementById('in-pump-mode').value = s.pump_mode;
+                    document.getElementById('in-overheat-protect').checked = s.overheat_protect;
+                    document.getElementById('in-sched-enabled').checked = s.sched_enabled;
+                    document.getElementById('in-sched-start').value = s.sched_start;
+                    document.getElementById('in-sched-end').value = s.sched_end;
+                    initialSettingsLoaded = true;
+                }
+            }
+
+            pill.className = 'conn-pill online';
+            connText.innerText = 'Online';
+        } catch (e) {
+            pill.className = 'conn-pill offline';
+            connText.innerText = 'Brak połączenia';
+        }
+    }
+
+    async function saveSettings() {
+        const payload = {
+            boiler_target: parseInt(document.getElementById('in-boiler-target').value, 10),
+            furnace_min: parseInt(document.getElementById('in-furnace-min').value, 10),
+            hysteresis: parseInt(document.getElementById('in-hysteresis').value, 10),
+            pump_mode: parseInt(document.getElementById('in-pump-mode').value, 10),
+            overheat_protect: document.getElementById('in-overheat-protect').checked,
+            sched_enabled: document.getElementById('in-sched-enabled').checked,
+            sched_start: document.getElementById('in-sched-start').value,
+            sched_end: document.getElementById('in-sched-end').value
+        };
+
+        try {
+            const res = await fetch('/api/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) throw new Error();
+            showToast('Ustawienia zapisane');
+            fetchStatus();
+        } catch (e) {
+            showToast('Błąd zapisu ustawień');
+        }
+    }
+
+    async function saveNetwork() {
+        const payload = {
+            ip: document.getElementById('net-ip').value,
+            ssid: document.getElementById('net-ssid').value,
+            pass: document.getElementById('net-pass').value
+        };
+
+        try {
+            const res = await fetch('/api/network', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) throw new Error();
+            showToast('Zapisano ustawienia sieci');
+        } catch (e) {
+            showToast('Błąd zapisu sieci');
+        }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        fetchStatus();
+        setInterval(fetchStatus, 2500);
+    });
+</script>
+</body>
+</html>

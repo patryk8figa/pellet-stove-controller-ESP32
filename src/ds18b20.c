@@ -17,6 +17,7 @@
 
 uint8_t ds18b20_read_addr(uint8_t* rom_buffor)
 {
+    OW_Init();
     uint8_t crc = 0;
     if (OW_Reset() != SENSOR_OK) {
         return SENSOR_ERROR;

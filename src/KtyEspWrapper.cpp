@@ -117,7 +117,7 @@ bool KtyEspWrapper::measure_temp(int16_t *temp)
 
 bool KtyEspWrapper::measure_temp_deg(int16_t *temp_dg)
 {
-    if(0 == kty81_measure_temp_x10(&dev_, temp_dg))
+    if(0 == kty81_measure_temp_deg(&dev_, temp_dg))
     {
         return true;
     }
