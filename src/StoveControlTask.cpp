@@ -33,10 +33,12 @@ void StoveControlTask::boiler_pump()
         {
             gpio_set_level(pin_, 1);
             ESP_LOGI(TAG,"RELAY ON");
+
         }
-        if(state_->boilerTemp > 65)
+        if(state_->boilerTemp > 58)//albo65
         {
             gpio_set_level(pin_, 0);
+            ESP_LOGI(TAG,"PUMP OFF");
         }
     }
     else if(state_->stoveTemp < 65.0f)

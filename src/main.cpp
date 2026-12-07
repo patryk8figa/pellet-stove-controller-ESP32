@@ -25,7 +25,7 @@ extern "C" void app_main(void)
     static SysState sysState;
     
     static WebPanel webPanel;
-    webPanel.setWifiMode(WebPanel::WiFi_STA); // albo WebPanel::WiFi_AP
+    webPanel.setWifiMode(WebPanel::WiFi_AP); // albo WebPanel::WiFi_AP
     if (!webPanel.init())
     {
         ESP_LOGE(TAG, "nie udalo sie zainicjalizowac WebPanel!");
