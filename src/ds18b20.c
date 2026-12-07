@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "esp_log.h" //do wywalenia
 
 #define ROM_BUFFER_SIZE 8
 #define DATA_FRAME_SIZE 9
@@ -14,6 +15,7 @@
 #define READ_SCRATCHPAD 0xBE
 #define SKIP_ROM 0xCC
 
+static const char *TAG = "MAIN"; //do wywalenia
 
 uint8_t ds18b20_read_addr(uint8_t* rom_buffor)
 {
@@ -68,7 +70,7 @@ float ds18b20_get_temp(uint8_t* rom_buffor)
 {
     uint8_t crc = 0;
     uint8_t scratchpad[9];
-    uint16_t temp = 0;
+    int16_t temp = 0;
     if(ds18b20_send_com(rom_buffor,READ_SCRATCHPAD)!=SENSOR_OK) return 85.0f;
     for(int i=0; i<DATA_FRAME_SIZE; i++)
     {
@@ -77,10 +79,11 @@ float ds18b20_get_temp(uint8_t* rom_buffor)
     crc = OW_CRC8(scratchpad, DATA_FRAME_SIZE-1);
     if(crc == scratchpad[DATA_FRAME_SIZE-1])
     {
-        temp=(scratchpad[1]<<8) | scratchpad[0];
+        temp = (int16_t)((scratchpad[1] << 8) | scratchpad[0]);
        
         return (float)temp/16.0f;
     }else {
+        ESP_LOGI(TAG,"ERROR TEMP");
         return 85.0f;
     }
 }

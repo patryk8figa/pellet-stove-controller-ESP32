@@ -1,11 +1,18 @@
 #include "oneWire.h"
 #include "freertos/FreeRTOS.h"
 #include "esp_err.h"
+#include <stdbool.h>
 
 #define OW_TIMEOUT_TICKS    pdMS_TO_TICKS(20)
 
 void OW_Init(void)
 {
+    static bool initialized = false;
+    if (initialized)
+    {
+        return;
+    }
+
     const uart_config_t uart_cfg = {
         .baud_rate  = 115200,
         .data_bits  = UART_DATA_8_BITS,
@@ -19,16 +26,18 @@ void OW_Init(void)
     ESP_ERROR_CHECK(uart_driver_install(OW_UART_NUM, 256, 0, 0, NULL, 0));
     ESP_ERROR_CHECK(uart_param_config(OW_UART_NUM, &uart_cfg));
 
-    // Mapowanie TX i RX na jeden fizyczny pin przez GPIO Matrix
-    ESP_ERROR_CHECK(uart_set_pin(OW_UART_NUM, OW_GPIO_PIN, OW_GPIO_PIN,
-                                 UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
-
-    // Musi byc PO uart_set_pin(): wlacza Open-Drain + jednoczesne wejscie i wyjscie
+    // Musi byc PRZED uart_set_pin(): gpio_set_direction() resetuje wyjscie w GPIO Matrix
     ESP_ERROR_CHECK(gpio_set_direction(OW_GPIO_PIN, GPIO_MODE_INPUT_OUTPUT_OD));
     ESP_ERROR_CHECK(gpio_set_pull_mode(OW_GPIO_PIN, GPIO_PULLUP_ONLY));
 
+    // Mapowanie TX i RX na jeden fizyczny pin przez GPIO Matrix (zachowuje Open-Drain)
+    ESP_ERROR_CHECK(uart_set_pin(OW_UART_NUM, OW_GPIO_PIN, OW_GPIO_PIN,
+                                 UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
+
     // Natychmiastowe przekazanie pojedynczego bajtu z FIFO do bufora RX
     ESP_ERROR_CHECK(uart_set_rx_full_threshold(OW_UART_NUM, 1));
+
+    initialized = true;
 }
 
 static uint8_t OW_TransferByte(uint8_t tx_byte)
