@@ -5,6 +5,7 @@
 .vscode/ipch
 
 Wifipass.h
+old_ver_www
 
 #build/
 # macOS files
